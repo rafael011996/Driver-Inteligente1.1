@@ -23,10 +23,13 @@ jobs:
           java-version: '17'
 
       - name: Configurar Android SDK
-        uses: android-actions/setup-android@v3
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME" >> $GITHUB_ENV
+          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
 
       - name: Instalar componentes Android
         run: |
+          yes | sdkmanager --licenses || true
           sdkmanager --install \
             "platform-tools" \
             "platforms;android-36" \
@@ -35,10 +38,10 @@ jobs:
       - name: Preparar Gradle
         run: chmod +x gradlew
 
-      - name: Executar testes
+      - name: Testar projeto
         run: ./gradlew testDebugUnitTest
 
-      - name: Gerar APK
+      - name: Compilar APK
         run: ./gradlew assembleDebug
 
       - name: Publicar APK
