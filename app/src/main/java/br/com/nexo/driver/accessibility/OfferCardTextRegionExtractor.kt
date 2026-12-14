@@ -21,12 +21,16 @@ internal object OfferCardTextRegionExtractor {
         // Current Uber cards are server-driven and may omit a visible "Uber X/Comfort" label from
         // the accessibility tree. When the owning package already identifies the provider, a payout
         // followed by two route legs is a stronger card signal than requiring a brand string.
-        val structuralCandidates = if (normalizedHint in setOf("uber", "99")) {
-            lines.indices.filter { index -> hasPayout(lines[index]) }
-        } else {
-            emptyList()
-        }
-
+       val structuralCandidates = if (
+    normalizedHint in setOf("uber", "99") && explicitCandidates.isEmpty()
+) {
+    lines.indices.filter { index ->
+        hasPayout(lines[index]) &&
+            !lines[index].contains("saldo", ignoreCase = true)
+    }
+} else {
+    emptyList()
+}
         return (explicitCandidates + structuralCandidates)
             .distinct()
             .map { start -> cardWindow(lines, start) }
@@ -34,14 +38,16 @@ internal object OfferCardTextRegionExtractor {
             .maxByOrNull(::cardScore)
     }
 
-    private fun cardWindow(lines: List<String>, start: Int): List<String> {
-        // Include a small prefix when payout itself is used as the structural anchor; useful labels
-        // such as Comfort/99Plus can appear immediately before the total.
-        val from = (start - CARD_PREFIX_LINES).coerceAtLeast(0)
-        val bounded = lines.drop(from).take(MAX_CARD_LINES)
-        val actionIndex = bounded.indexOfFirst(::isTerminalAction)
-        return if (actionIndex >= 0) bounded.take(actionIndex + 1) else bounded
+   private fun cardWindow(lines: List<String>, start: Int): List<String> {
+    val bounded = lines.drop(start).take(MAX_CARD_LINES)
+    val actionIndex = bounded.indexOfFirst(::isTerminalAction)
+
+    return if (actionIndex >= 0) {
+        bounded.take(actionIndex + 1)
+    } else {
+        bounded
     }
+}
 
     private fun isCompleteOfferCard(lines: List<String>): Boolean =
         lines.any(::hasPayout) && lines.count(::hasRouteLeg) >= REQUIRED_ROUTE_LEGS
