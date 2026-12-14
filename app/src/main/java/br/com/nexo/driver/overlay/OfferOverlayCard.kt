@@ -9,9 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -29,12 +27,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.nexo.driver.ui.theme.DriverInteligenteTheme
 
-private val OverlayShape = RoundedCornerShape(22.dp)
+private val OverlayShape = RoundedCornerShape(18.dp)
 
 /**
- * A compact, non-interactive card intended to sit immediately above an offer
- * in the driver app. The payout deliberately appears only once, as the primary
- * figure, while the four cells show derived and supporting metrics.
+ * A compact, non-interactive "traffic light" card meant to sit above an offer in the driver app.
+ *
+ * Layout, top to bottom: a solid band in the decision colour with the verdict and the total
+ * time/distance; the payout (shown once, with its own colour bar); and a 2×2 grid of derived
+ * metrics, each with a coloured bar under the number. Numbers stay in the high-contrast text
+ * colour and the bar carries the filter result, so the card remains readable in light and dark.
  */
 @Composable
 fun OfferOverlayCard(
@@ -45,93 +46,100 @@ fun OfferOverlayCard(
     val payoutColor = statusColor(
         if (model.isPayoutAvailable) model.payoutStatus else OverlayStatus.UNKNOWN,
     )
-    val background = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.90f)
+    val background = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.94f)
     val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
     val textColor = MaterialTheme.colorScheme.onSurface
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = OverlayShape,
         color = background,
-        border = BorderStroke(3.dp, decisionColor),
+        border = BorderStroke(2.dp, decisionColor),
         tonalElevation = 0.dp,
         shadowElevation = 12.dp,
     ) {
-        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 11.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                StatusChip(status = model.status)
-                Spacer(Modifier.weight(1f))
-                if (model.isTowardHome) {
-                    HomeBadge()
-                }
-            }
-
-            Spacer(Modifier.height(8.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1.18f)) {
-                    Text(
-                        text = "VALOR DA CORRIDA",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = labelColor,
-                        letterSpacing = 1.sp,
-                    )
-                    Text(
-                        text = model.payout,
-                        style = MaterialTheme.typography.headlineLarge.copy(fontSize = 34.sp),
-                        fontWeight = FontWeight.ExtraBold,
-                        color = payoutColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Spacer(Modifier.width(8.dp))
-                Column(
-                    modifier = Modifier.weight(0.82f),
-                    horizontalAlignment = Alignment.End,
+        Column {
+            DecisionBand(model)
+            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Bottom,
                 ) {
-                    Text(
-                        text = "TEMPO • DISTÂNCIA",
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = labelColor,
-                        letterSpacing = 0.8.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "${model.totalDuration} · ${if (model.totalDistance.isAvailable) model.totalDistance.value else "—"}",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = textColor,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "VALOR DA CORRIDA",
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = FontWeight.Bold,
+                            color = labelColor,
+                            letterSpacing = 1.sp,
+                            maxLines = 1,
+                        )
+                        Text(
+                            text = model.payout,
+                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp),
+                            fontWeight = FontWeight.ExtraBold,
+                            color = textColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Spacer(Modifier.height(3.dp))
+                        ColorBar(color = payoutColor, modifier = Modifier.width(88.dp))
+                    }
+                    if (model.isTowardHome) {
+                        Spacer(Modifier.width(8.dp))
+                        HomeBadge()
+                    }
                 }
-            }
 
-            Spacer(Modifier.height(9.dp))
-            OverlayMetricGrid(model)
+                Spacer(Modifier.height(10.dp))
+                OverlayMetricGrid(model)
+            }
         }
+    }
+}
+
+/** Full-width coloured header: the verdict on the left, total time and distance on the right. */
+@Composable
+private fun DecisionBand(model: OfferOverlayUiModel) {
+    val color = statusColor(model.status)
+    val onColor = statusContentColor(model.status)
+    val distance = if (model.totalDistance.isAvailable) model.totalDistance.value else "—"
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(color)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = statusLabel(model.status),
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
+            fontWeight = FontWeight.ExtraBold,
+            color = onColor,
+            letterSpacing = 1.sp,
+            maxLines = 1,
+        )
+        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "${model.totalDuration} · $distance",
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.ExtraBold,
+            color = onColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
 private fun OverlayMetricGrid(model: OfferOverlayUiModel) {
     val metrics = model.gridFields.map { field -> field.label to model.metricFor(field) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OverlayMetricCell(metrics[0].first, metrics[0].second, Modifier.weight(1f))
             OverlayMetricCell(metrics[1].first, metrics[1].second, Modifier.weight(1f))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             OverlayMetricCell(metrics[2].first, metrics[2].second, Modifier.weight(1f))
             OverlayMetricCell(metrics[3].first, metrics[3].second, Modifier.weight(1f))
         }
@@ -145,66 +153,47 @@ private fun OverlayMetricCell(
     modifier: Modifier = Modifier,
 ) {
     val color = statusColor(if (metric.isAvailable) metric.status else OverlayStatus.UNKNOWN)
-    Surface(
-        modifier = modifier.heightIn(min = 70.dp),
-        shape = RoundedCornerShape(14.dp),
-        color = color.copy(alpha = 0.16f),
-        border = BorderStroke(1.5.dp, color.copy(alpha = 0.9f)),
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(
-                    modifier = Modifier
-                        .size(8.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(color),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = label.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    letterSpacing = 0.5.sp,
-                    maxLines = 1,
-                )
-            }
-            Spacer(Modifier.height(1.dp))
-            Text(
-                text = if (metric.isAvailable) metric.value else "—",
-                style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp),
-                fontWeight = FontWeight.ExtraBold,
-                color = color,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun StatusChip(status: OverlayStatus) {
-    val color = statusColor(status)
-    val label = when (status) {
-        OverlayStatus.ACCEPT -> "ACEITAR"
-        OverlayStatus.ANALYZE -> "ANALISAR"
-        OverlayStatus.REJECT -> "RECUSAR"
-        OverlayStatus.UNKNOWN -> "DADOS PARCIAIS"
-    }
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(color)
-            .padding(horizontal = 13.dp, vertical = 6.dp),
-    ) {
+    val value = if (metric.isAvailable) metric.value else "—"
+    // Long values such as "3 min · 1,2 km" get a slightly smaller size so they stay on one line.
+    val valueSize = if (value.length > 11) 18.sp else 21.sp
+    Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = statusContentColor(status),
-            letterSpacing = 0.8.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.titleLarge.copy(fontSize = valueSize),
+            fontWeight = FontWeight.ExtraBold,
+            color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(3.dp))
+        ColorBar(color = color, modifier = Modifier.fillMaxWidth())
     }
+}
+
+/** The small coloured bar under a number: green, yellow, red or grey for "no data". */
+@Composable
+private fun ColorBar(color: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .height(5.dp)
+            .clip(RoundedCornerShape(50))
+            .background(color),
+    )
+}
+
+private fun statusLabel(status: OverlayStatus): String = when (status) {
+    OverlayStatus.ACCEPT -> "ACEITAR"
+    OverlayStatus.ANALYZE -> "ANALISAR"
+    OverlayStatus.REJECT -> "RECUSAR"
+    OverlayStatus.UNKNOWN -> "DADOS PARCIAIS"
 }
 
 @Composable
@@ -272,6 +261,27 @@ private fun OfferOverlayCardReviewPreview() {
                 ratePerHour = OverlayMetricUi("R$ 47,93", OverlayStatus.ACCEPT),
                 passengerRating = OverlayMetricUi("4,89", OverlayStatus.ACCEPT),
                 pickup = OverlayMetricUi("3 min · 1,2 km", OverlayStatus.ANALYZE),
+            ),
+            modifier = Modifier.padding(16.dp),
+        )
+    }
+}
+
+@Preview(showBackground = true, backgroundColor = 0xFFF5F5F5, widthDp = 380)
+@Composable
+private fun OfferOverlayCardRejectPreview() {
+    MaterialTheme {
+        OfferOverlayCard(
+            model = OfferOverlayUiModel(
+                status = OverlayStatus.REJECT,
+                totalDuration = "50 min",
+                payout = "R$ 21,70",
+                payoutStatus = OverlayStatus.REJECT,
+                totalDistance = OverlayMetricUi("30,6 km", OverlayStatus.UNKNOWN),
+                ratePerKm = OverlayMetricUi("R$ 0,71", OverlayStatus.REJECT),
+                ratePerHour = OverlayMetricUi("R$ 26,04", OverlayStatus.REJECT),
+                passengerRating = OverlayMetricUi("4,93", OverlayStatus.ACCEPT),
+                pickup = OverlayMetricUi("12 min · 5,8 km", OverlayStatus.REJECT),
             ),
             modifier = Modifier.padding(16.dp),
         )
