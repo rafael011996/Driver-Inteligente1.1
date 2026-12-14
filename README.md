@@ -15,13 +15,21 @@ Aplicativo Android local para ajudar motoristas a analisar ofertas visíveis da 
 
 ## Garantias
 
-- sem permissão `INTERNET`;
+- sem permissão `INTERNET` no app;
 - sem `ACCESS_BACKGROUND_LOCATION`;
 - acessibilidade somente para leitura;
 - sem clique, gesto, aceite ou recusa automática;
 - overlay com `FLAG_NOT_TOUCHABLE` e `FLAG_SECURE`;
 - sem persistência de frames, OCR bruto, ofertas ou rota GPS;
 - distância GPS somente em memória durante a sessão.
+
+## Privacidade: o que pode sair do aparelho
+
+O app não tem permissão `INTERNET` e o OCR (ML Kit) roda com o modelo embutido no APK. Uma exceção
+precisa ficar clara: quando o endereço de destino de uma oferta não é resolvido pelo pacote TSV
+offline, o **Geocoder do Android** pode ser usado. Em muitos aparelhos ele consulta serviços do
+Google pela rede, fora do processo do app. Nesse caso, o texto do endereço pode sair do aparelho.
+Para evitar isso, use o pacote offline de endereços (veja `docs/OFFLINE_ADDRESS_PACK.md`).
 
 ## Requisitos
 

@@ -10,7 +10,7 @@ tela. `namespace`/`applicationId`: `br.com.nexo.driver`.
   informativo. Não usar `AccessibilityService` para `performAction`/`dispatchGesture`, não simular
   toques em apps de terceiros. `overlay/WindowManagerOfferOverlay.kt` deve permanecer
   `FLAG_NOT_TOUCHABLE`.
-- **Nada sai do dispositivo.** Sem permissão `INTERNET` no manifest, sem SDKs de rede/analytics
+- **Nada sai do dispositivo, com uma ressalva (Geocoder do Android, abaixo).** Sem permissão `INTERNET` no manifest, sem SDKs de rede/analytics
   (Retrofit, OkHttp, Ktor, Firebase, Crashlytics, etc.). OCR, parsing e cálculo são 100% locais.
   Qualquer nova dependência que implique tráfego de rede deve ser discutida antes de ser adicionada.
 - **Sem persistência sensível em backup.** `res/xml/backup_rules.xml` e
@@ -37,7 +37,8 @@ tela. `namespace`/`applicationId`: `br.com.nexo.driver`.
 - `overlay/` — `WindowManagerOfferOverlay` (não interativo) e `OfferOverlayPresenter`.
 - `destination/` — destino do motorista e resolução offline de endereços via pacote TSV local (ver
   [docs/OFFLINE_ADDRESS_PACK.md](docs/OFFLINE_ADDRESS_PACK.md)) — não usa o recurso de destino da
-  Uber, não envia endereços para a internet.
+  Uber. O pacote TSV é local; o fallback `OfferDestinationGeocoder` usa o Geocoder do Android, que
+  em muitos aparelhos consulta serviços do Google (o texto do endereço pode sair do aparelho).
 - `profile/`, `permission/`, `offline/`, `ui/` (Compose: home, filtros, settings, tema).
 
 Modelo de concorrência: `Handler`/`HandlerThread`/`Executor` clássicos (sem coroutines ainda) — ver
