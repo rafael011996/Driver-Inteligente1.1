@@ -3,6 +3,9 @@ name: Gerar APK Android
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
 
 permissions:
   contents: read
@@ -46,6 +49,9 @@ jobs:
 
       - name: Executar testes
         run: ./gradlew testDebugUnitTest
+
+      - name: Executar lint
+        run: ./gradlew lintDebug
 
       - name: Compilar APK
         run: ./gradlew assembleDebug
