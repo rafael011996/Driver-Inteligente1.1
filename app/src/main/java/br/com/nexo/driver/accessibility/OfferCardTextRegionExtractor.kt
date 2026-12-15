@@ -92,10 +92,9 @@ internal object OfferCardTextRegionExtractor {
 
     private val PAYOUT_REGEX = Regex("(?i)r\\$\\s*[\\d.]+(?:,[\\d]{1,2})?")
     private val ROUTE_LEG_REGEX = Regex(
-        "(?i)\\d+\\s*(?:min|minutos)\\s*(?:\\(\\s*)?[\\d.,]+\\s*km",
+        "(?i)\\d+\\s*(?:min|minutos)\\s*(?:\\(\\s*)?[\\d.,]+\\s*(?:km|m)\\b",
     )
     private val RATING_REGEX = Regex("(?i)\\b[345][,.]\\d{1,2}\\b")
     private const val REQUIRED_ROUTE_LEGS = 2
-    private const val CARD_PREFIX_LINES = 2
     private const val MAX_CARD_LINES = 48
 }

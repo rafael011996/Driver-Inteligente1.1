@@ -171,7 +171,7 @@ class AccessibilityOfferReader(
         const val MAX_TREE_NODES = 600
         const val MAX_COMBINED_TEXT_CHARS = 8_000
         val PAYOUT_TOKEN = Regex("(?i)r\\$\\s*[\\d.]+(?:,[\\d]{1,2})?")
-        val ROUTE_LEG_TOKEN = Regex("(?i)\\d+\\s*(?:min|minutos)\\s*(?:\\(\\s*)?[\\d.,]+\\s*km")
+        val ROUTE_LEG_TOKEN = Regex("(?i)\\d+\\s*(?:min|minutos)\\s*(?:\\(\\s*)?[\\d.,]+\\s*(?:km|m)\\b")
     }
 
     private class TraversalBudget {
