@@ -62,11 +62,7 @@ class OfferParserRegistry(parsers: List<OfferTextParser> = listOf(UberTextParser
     private fun rankedParsers(raw: RawOfferText): List<OfferTextParser> {
         val text = raw.text.lowercase()
         val preferredSource = when {
-            raw.layoutHint == "99" ||
-                "pgto. no app" in text ||
-                "negocia" in text ||
-                "perfil essencial" in text ||
-                "perfil premium" in text -> OfferSource.NINETY_NINE
+            looksLikeNinetyNine(raw) -> OfferSource.NINETY_NINE
             raw.layoutHint == "uber" || "uberx" in text || "trip radar" in text -> OfferSource.UBER
             else -> null
         }
@@ -74,6 +70,24 @@ class OfferParserRegistry(parsers: List<OfferTextParser> = listOf(UberTextParser
             if (parser.source == preferredSource) 0 else 1
         }
     }
+}
+
+/** Labels that only a 99 card shows, whatever the payment method. */
+private val NINETY_NINE_STRONG_SIGNALS = listOf("pgto. no app", "negocia", "perfil essencial", "perfil premium")
+
+/**
+ * Weaker 99 hints. Cash and "Prioritário" offers carry neither "Pgto. no app" nor a profile badge,
+ * so without these a valid card would be ignored when the source package is unknown (OCR path).
+ * They only count when no Uber label is present.
+ */
+private val NINETY_NINE_WEAK_SIGNALS = listOf("pop expresso", "prioritário", "prioritario", "cpf e cartão", "cpf e cartao", "dinheiro")
+
+private fun looksLikeNinetyNine(raw: RawOfferText): Boolean {
+    if (raw.layoutHint == "99") return true
+    val text = raw.text.lowercase()
+    if (NINETY_NINE_STRONG_SIGNALS.any(text::contains)) return true
+    val hasUberSignal = raw.layoutHint == "uber" || "uberx" in text || "trip radar" in text
+    return !hasUberSignal && NINETY_NINE_WEAK_SIGNALS.any(text::contains)
 }
 
 class UberTextParser(
@@ -101,8 +115,7 @@ class NinetyNineTextParser(
     override val source = OfferSource.NINETY_NINE
 
     override fun canParse(raw: RawOfferText): Boolean {
-        val text = raw.text.lowercase()
-        return raw.layoutHint == "99" || "pgto. no app" in text || "negocia" in text || "perfil essencial" in text || "perfil premium" in text
+        return looksLikeNinetyNine(raw)
     }
 
     override fun parse(raw: RawOfferText): NormalizedOffer? {
@@ -225,7 +238,7 @@ private fun parseCommon(
         rawLayoutVersion = layoutVersion,
         fieldConfidence = emptyMap(),
         metadata = LayoutMetadata(
-            hasVerificationBadge = lines.any { it.contains("verificado", true) }.takeIf { it },
+            hasVerificationBadge = lines.any { it.contains("verificado", true) || it.contains("verif.", true) }.takeIf { it },
             hasDynamicFare = lines.any { it.contains("dinâmica", true) }.takeIf { it },
             hasLongWaitBonus = lines.any { it.contains("espera longa", true) }.takeIf { it },
             negotiationAlternatives = if (kind == OfferKind.NINETY_NINE_NEGOCIA) {
