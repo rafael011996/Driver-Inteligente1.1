@@ -352,6 +352,51 @@ class OfferTextParserTest {
     }
 
     @Test
+    fun `ignores a wallet balance shown after the card when there is no rate line`() {
+        val offer = registry.parse(
+            RawOfferText(
+                text = """
+                    R$ 31,72
+                    4,89 (245)
+                    5 min (2,1 km)
+                    Rua A, 10
+                    24 min (13,8 km)
+                    Rua B, 20
+                    Carteira
+                    R$ 18,00
+                """.trimIndent(),
+                capturedAtEpochMs = 1L,
+                layoutHint = "uber",
+            ),
+        )
+
+        assertEquals(3_172L, offer?.payout?.value?.cents)
+    }
+
+    @Test
+    fun `does not read a stop fee as the payout when there is no rate line`() {
+        val offer = registry.parse(
+            RawOfferText(
+                text = """
+                    Dinheiro
+                    R$22,30
+                    Taxa de parada de R$0,70 inclusa
+                    4,95
+                    178 corridas
+                    9 min (5,7 km)
+                    Rua A, 94
+                    27 min (10,3 km)
+                    Rua B, 2013
+                """.trimIndent(),
+                capturedAtEpochMs = 1L,
+                layoutHint = "99",
+            ),
+        )
+
+        assertEquals(2_230L, offer?.payout?.value?.cents)
+    }
+
+    @Test
     fun `keeps 99 passenger rating separate from pickup distance digits`() {
         val offer = registry.parse(
             RawOfferText(
