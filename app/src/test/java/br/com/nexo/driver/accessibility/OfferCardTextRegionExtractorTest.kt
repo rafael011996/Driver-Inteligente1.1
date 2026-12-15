@@ -85,4 +85,24 @@ class OfferCardTextRegionExtractorTest {
 
         assertEquals(null, result)
     }
+
+    @Test
+    fun `99 card with a pickup in metres still counts as two route legs`() {
+        val result = OfferCardTextRegionExtractor.extract(
+            rawLines = listOf(
+                "Pop Expresso",
+                "Pgto. no app",
+                "R$23,45",
+                "R$2,04/km",
+                "4,85 · 60 corridas",
+                "3 min (537 m)",
+                "Rua A, 10",
+                "23 min (11 km)",
+                "Rua B, 20",
+            ),
+            layoutHint = "99",
+        )
+
+        assertNotNull(result)
+    }
 }
