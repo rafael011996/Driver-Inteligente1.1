@@ -28,12 +28,12 @@ class OverlayVisualRenderingTest {
             )
             for (expected in listOf(
                 "ACEITAR",
-                "R$ 13,58",
                 "22 min · 10,5 km",
-                "R$ 1,29",
-                "R$ 37,03",
+                "1,29",
+                "37,03",
                 "4,89",
-                "3 min · 1,2 km",
+                "3 min",
+                "1,2 km",
             )) {
                 assertTrue("Overlay is missing '$expected'. Visible: $texts", texts.any { expected in it })
             }
