@@ -264,6 +264,34 @@ class OfferTextParserTest {
     }
 
     @Test
+    fun `parses a 99 pickup shown in metres instead of kilometres`() {
+        val offer = registry.parse(
+            RawOfferText(
+                text = """
+                    Pop Expresso
+                    R$23,45
+                    R$2,04/km
+                    R$5,35 Tarifa Expresso inclusa
+                    R$2,90 Tarifa base dinâmica incl.
+                    4,85 · 60 corridas
+                    Perfil Premium
+                    3 min (537 m)
+                    Rua Antônio Maria Coelho, 2109 , Vila Planalto
+                    23 min (11 km)
+                    Rua Kenneth Martins Coelho, 153, Parque Iguatemi
+                """.trimIndent(),
+                capturedAtEpochMs = 1L,
+            ),
+        )
+
+        assertEquals(OfferSource.NINETY_NINE, offer?.source)
+        assertEquals(180L, offer?.pickup?.duration?.value?.seconds)
+        assertEquals(537L, offer?.pickup?.distance?.value?.meters)
+        assertEquals(1_380L, offer?.trip?.duration?.value?.seconds)
+        assertEquals(11_000L, offer?.trip?.distance?.value?.meters)
+    }
+
+    @Test
     fun `keeps 99 passenger rating separate from pickup distance digits`() {
         val offer = registry.parse(
             RawOfferText(
