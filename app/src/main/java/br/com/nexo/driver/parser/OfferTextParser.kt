@@ -324,9 +324,10 @@ private fun isUberServiceLine(line: String): Boolean =
     line.matches(Regex("(?i)\\s*(?:\\d+\\s*)?(uber\\s*x|uber black|(?:uber\\s+)?comfort|uber flash|uber\\s*xl).*"))
 
 private fun parseLeg(line: String): OfferLeg? {
-    val match = Regex("(?i)\\(?\\s*(\\d+)\\s*(?:min|minutos)\\s*(?:\\(\\s*)?([\\d.,]+)\\s*km\\s*\\)?").find(line) ?: return null
+    // The distance is "km" for longer legs and plain metres ("3 min (537 m)") for short pickups.
+    val match = Regex("(?i)\\(?\\s*(\\d+)\\s*(?:min|minutos)\\s*(?:\\(\\s*)?([\\d.,]+)\\s*(km|m)\\b\\s*\\)?").find(line) ?: return null
     val minutes = match.groupValues[1].toLongOrNull() ?: return null
-    val kilometres = parseDecimalKilometres(match.groupValues[2]) ?: return null
+    val meters = parseLegMeters(match.groupValues[2], match.groupValues[3]) ?: return null
     val inlineAddress = line
         .substring(match.range.last + 1)
         .trim()
@@ -335,9 +336,16 @@ private fun parseLeg(line: String): OfferLeg? {
         .takeIf(String::isNotBlank)
     return OfferLeg(
         duration = confident(Duration(minutes * 60)),
-        distance = confident(Distance((kilometres * 1_000).toLong())),
+        distance = confident(Distance(meters)),
         location = confident(inlineAddress?.let { GeoText(it, null) }),
     )
+}
+
+private fun parseLegMeters(token: String, unit: String): Long? = if (unit.equals("km", ignoreCase = true)) {
+    parseDecimalKilometres(token)?.let { (it * 1_000).toLong() }
+} else {
+    // Metres are whole numbers; any separator is a thousands mark or an OCR artefact.
+    token.filter(Char::isDigit).toLongOrNull()
 }
 
 /** ML Kit may recognize the decimal separator as either comma or dot in pt-BR screenshots. */
