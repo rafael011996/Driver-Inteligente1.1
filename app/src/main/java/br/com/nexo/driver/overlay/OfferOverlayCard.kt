@@ -1,16 +1,20 @@
 package br.com.nexo.driver.overlay
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -20,6 +24,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -27,15 +32,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.nexo.driver.ui.theme.DriverInteligenteTheme
 
-private val OverlayShape = RoundedCornerShape(18.dp)
+private val CardShape = RoundedCornerShape(14.dp)
+private val TagShape = RoundedCornerShape(14.dp)
 
 /**
- * A compact, non-interactive "traffic light" card meant to sit above an offer in the driver app.
+ * Compact, non-interactive "traffic light" card shown above an offer in the driver app.
  *
- * Layout, top to bottom: a solid band in the decision colour with the verdict and the total
- * time/distance; the payout (shown once, with its own colour bar); and a 2×2 grid of derived
- * metrics, each with a coloured bar under the number. Numbers stay in the high-contrast text
- * colour and the bar carries the filter result, so the card remains readable in light and dark.
+ * Top to bottom: a speech-bubble tag with the verdict, one line with total time and distance,
+ * and a single row of four metrics, each with a thin vertical bar in its filter colour. The
+ * offer's own price is already visible in the ride app, so it is not repeated here.
  */
 @Composable
 fun OfferOverlayCard(
@@ -43,105 +48,122 @@ fun OfferOverlayCard(
     modifier: Modifier = Modifier,
 ) {
     val decisionColor = statusColor(model.status)
-    val payoutColor = statusColor(
-        if (model.isPayoutAvailable) model.payoutStatus else OverlayStatus.UNKNOWN,
-    )
-    val background = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.94f)
-    val labelColor = MaterialTheme.colorScheme.onSurfaceVariant
-    val textColor = MaterialTheme.colorScheme.onSurface
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = OverlayShape,
-        color = background,
-        border = BorderStroke(2.dp, decisionColor),
-        tonalElevation = 0.dp,
-        shadowElevation = 12.dp,
-    ) {
-        Column {
-            DecisionBand(model)
-            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.Bottom,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "VALOR DA CORRIDA",
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = labelColor,
-                            letterSpacing = 1.sp,
-                            maxLines = 1,
-                        )
-                        Text(
-                            text = model.payout,
-                            style = MaterialTheme.typography.headlineLarge.copy(fontSize = 32.sp),
-                            fontWeight = FontWeight.ExtraBold,
-                            color = textColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Spacer(Modifier.height(3.dp))
-                        ColorBar(color = payoutColor, modifier = Modifier.width(88.dp))
-                    }
-                    if (model.isTowardHome) {
-                        Spacer(Modifier.width(8.dp))
-                        HomeBadge()
-                    }
+    val distance = if (model.totalDistance.isAvailable) model.totalDistance.value else "—"
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.padding(start = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusTag(model.status)
+            if (model.isTowardHome) {
+                Spacer(Modifier.width(8.dp))
+                HomeBadge()
+            }
+        }
+        TagTail(color = decisionColor, modifier = Modifier.padding(start = 26.dp))
+        Surface(
+            shape = CardShape,
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(2.dp, decisionColor),
+            tonalElevation = 0.dp,
+            shadowElevation = 10.dp,
+        ) {
+            Column {
+                Column(modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 9.dp, bottom = 9.dp)) {
+                    Text(
+                        text = "${model.totalDuration} · $distance",
+                        style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Spacer(Modifier.height(7.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(1.dp)
+                            .background(MaterialTheme.colorScheme.outlineVariant),
+                    )
+                    Spacer(Modifier.height(7.dp))
+                    OverlayMetricRow(model)
                 }
-
-                Spacer(Modifier.height(10.dp))
-                OverlayMetricGrid(model)
+                // The thicker bottom edge of the card, in the decision colour.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(5.dp)
+                        .background(decisionColor),
+                )
             }
         }
     }
 }
 
-/** Full-width coloured header: the verdict on the left, total time and distance on the right. */
+/** The rounded verdict label with a small status glyph, e.g. "(!) ANALISAR". */
 @Composable
-private fun DecisionBand(model: OfferOverlayUiModel) {
-    val color = statusColor(model.status)
-    val onColor = statusContentColor(model.status)
-    val distance = if (model.totalDistance.isAvailable) model.totalDistance.value else "—"
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(color)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
+private fun StatusTag(status: OverlayStatus) {
+    val color = statusColor(status)
+    val onColor = statusContentColor(status)
+    Surface(
+        shape = TagShape,
+        color = color,
+        shadowElevation = 6.dp,
     ) {
-        Text(
-            text = statusLabel(model.status),
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = 22.sp),
-            fontWeight = FontWeight.ExtraBold,
-            color = onColor,
-            letterSpacing = 1.sp,
-            maxLines = 1,
-        )
-        Spacer(Modifier.weight(1f))
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text = "${model.totalDuration} · $distance",
-            style = MaterialTheme.typography.titleMedium,
-            fontWeight = FontWeight.ExtraBold,
-            color = onColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(22.dp)
+                    .clip(CircleShape)
+                    .background(onColor.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = statusGlyph(status),
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = onColor,
+                )
+            }
+            Spacer(Modifier.width(7.dp))
+            Text(
+                text = statusLabel(status),
+                style = MaterialTheme.typography.titleMedium.copy(fontSize = 18.sp),
+                fontWeight = FontWeight.ExtraBold,
+                color = onColor,
+                letterSpacing = 0.5.sp,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+/** The small downward-pointing tip that joins the tag to the card. */
+@Composable
+private fun TagTail(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier.size(width = 16.dp, height = 8.dp)) {
+        val path = Path().apply {
+            moveTo(0f, 0f)
+            lineTo(size.width, 0f)
+            lineTo(size.width / 2f, size.height)
+            close()
+        }
+        drawPath(path, color)
     }
 }
 
 @Composable
-private fun OverlayMetricGrid(model: OfferOverlayUiModel) {
-    val metrics = model.gridFields.map { field -> field.label to model.metricFor(field) }
-    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            OverlayMetricCell(metrics[0].first, metrics[0].second, Modifier.weight(1f))
-            OverlayMetricCell(metrics[1].first, metrics[1].second, Modifier.weight(1f))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            OverlayMetricCell(metrics[2].first, metrics[2].second, Modifier.weight(1f))
-            OverlayMetricCell(metrics[3].first, metrics[3].second, Modifier.weight(1f))
+private fun OverlayMetricRow(model: OfferOverlayUiModel) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        model.gridFields.forEach { field ->
+            OverlayMetricCell(
+                label = field.label,
+                metric = model.metricFor(field),
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }
@@ -153,40 +175,60 @@ private fun OverlayMetricCell(
     modifier: Modifier = Modifier,
 ) {
     val color = statusColor(if (metric.isAvailable) metric.status else OverlayStatus.UNKNOWN)
-    val value = if (metric.isAvailable) metric.value else "—"
-    // Long values such as "3 min · 1,2 km" get a slightly smaller size so they stay on one line.
-    val valueSize = if (value.length > 11) 18.sp else 21.sp
+    val raw = if (metric.isAvailable) metric.value else "—"
+    // "3 min · 537 m" does not fit in one narrow column, so it is stacked on two lines.
+    val parts = raw.split(" · ")
     Column(modifier = modifier) {
         Text(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.titleLarge.copy(fontSize = valueSize),
-            fontWeight = FontWeight.ExtraBold,
             color = MaterialTheme.colorScheme.onSurface,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
-        Spacer(Modifier.height(3.dp))
-        ColorBar(color = color, modifier = Modifier.fillMaxWidth())
+        Spacer(Modifier.height(2.dp))
+        Row(
+            modifier = Modifier.height(36.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight(0.8f)
+                    .clip(RoundedCornerShape(50))
+                    .background(color),
+            )
+            Spacer(Modifier.width(5.dp))
+            if (parts.size == 2) {
+                Column(verticalArrangement = Arrangement.Center) {
+                    Text(
+                        text = parts[0],
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    Text(
+                        text = parts[1],
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            } else {
+                Text(
+                    text = raw.removePrefix("R$").trim(),
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
-}
-
-/** The small coloured bar under a number: green, yellow, red or grey for "no data". */
-@Composable
-private fun ColorBar(color: Color, modifier: Modifier = Modifier) {
-    Box(
-        modifier = modifier
-            .height(5.dp)
-            .clip(RoundedCornerShape(50))
-            .background(color),
-    )
 }
 
 private fun statusLabel(status: OverlayStatus): String = when (status) {
@@ -194,6 +236,13 @@ private fun statusLabel(status: OverlayStatus): String = when (status) {
     OverlayStatus.ANALYZE -> "ANALISAR"
     OverlayStatus.REJECT -> "RECUSAR"
     OverlayStatus.UNKNOWN -> "DADOS PARCIAIS"
+}
+
+private fun statusGlyph(status: OverlayStatus): String = when (status) {
+    OverlayStatus.ACCEPT -> "✓"
+    OverlayStatus.ANALYZE -> "!"
+    OverlayStatus.REJECT -> "✕"
+    OverlayStatus.UNKNOWN -> "?"
 }
 
 @Composable
