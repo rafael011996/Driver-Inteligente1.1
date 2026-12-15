@@ -292,6 +292,66 @@ class OfferTextParserTest {
     }
 
     @Test
+    fun `recognizes a 99 cash priority offer without the app payment label`() {
+        // No "Pgto. no app", no profile badge, and no layout hint (OCR path).
+        val offer = registry.parse(
+            RawOfferText(
+                text = """
+                    Dinheiro
+                    Prioritário
+                    R$22,30
+                    1,1x
+                    R$1,39/km
+                    R$2,38 por espera longa incl.
+                    Taxa de parada de R$0,70 inclusa
+                    4,95
+                    178 corridas
+                    CPF e Cartão verif.
+                    9 min (5,7 km)
+                    Rua Cap. Airton P Rebouças, 94,
+                    Jardim São Conrado
+                    1 parada(s)
+                    27 min (10,3 km)
+                    Anita Shoes - Centro (L12), Rua 14
+                    de Julho, 2013
+                """.trimIndent(),
+                capturedAtEpochMs = 1L,
+            ),
+        )
+
+        assertEquals(OfferSource.NINETY_NINE, offer?.source)
+        assertEquals(2_230L, offer?.payout?.value?.cents)
+        assertEquals(238L, offer?.bonus?.value?.cents)
+        assertEquals(540L, offer?.pickup?.duration?.value?.seconds)
+        assertEquals(5_700L, offer?.pickup?.distance?.value?.meters)
+        assertEquals(1_620L, offer?.trip?.duration?.value?.seconds)
+        assertEquals(10_300L, offer?.trip?.distance?.value?.meters)
+        assertEquals(true, offer?.metadata?.hasVerificationBadge)
+    }
+
+    @Test
+    fun `cash label does not turn an Uber card into a 99 offer`() {
+        val offer = registry.parse(
+            RawOfferText(
+                text = """
+                    UberX
+                    Dinheiro
+                    R$ 13,58
+                    R$ 1,29/km est.
+                    4,89 (245)
+                    3 min (1,2 km)
+                    Rua Arthur Manoel Iwersen, Curitiba
+                    19 minutos (9,3 km)
+                    Rua Adolfo Saviski, São José dos Pinhais
+                """.trimIndent(),
+                capturedAtEpochMs = 1L,
+            ),
+        )
+
+        assertEquals(OfferSource.UBER, offer?.source)
+    }
+
+    @Test
     fun `keeps 99 passenger rating separate from pickup distance digits`() {
         val offer = registry.parse(
             RawOfferText(
