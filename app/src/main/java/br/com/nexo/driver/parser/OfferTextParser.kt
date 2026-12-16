@@ -296,15 +296,21 @@ private fun findPayout(lines: List<String>, source: OfferSource, kind: OfferKind
     // addition to the total payout.
     val rateIndex = offerRegion.indexOfFirst { it.contains("/km", ignoreCase = true) }
     val payoutRegion = if (rateIndex >= 0) offerRegion.take(rateIndex) else offerRegion
-    val candidates = payoutRegion.mapIndexedNotNull { index, line ->
+    fun candidatesIn(region: List<String>): List<Money> = region.mapIndexedNotNull { index, line ->
         if (!line.isPrimaryPayoutCandidate()) return@mapIndexedNotNull null
         val adjacentSecondaryLabel = listOfNotNull(
-            payoutRegion.getOrNull(index - 1),
-            payoutRegion.getOrNull(index + 1),
+            region.getOrNull(index - 1),
+            region.getOrNull(index + 1),
         ).any { adjacent -> hasSecondaryMoneyLabel(adjacent) && parseMoney(adjacent) == null }
         if (adjacentSecondaryLabel && line.isStandaloneMoney()) null else parseMoney(line)
     }
-    return if (cardStart >= 0) candidates.firstOrNull() else candidates.lastOrNull()
+    if (cardStart >= 0) return candidatesIn(payoutRegion).firstOrNull()
+
+    // Without a card anchor the payout sits above the first route leg. Money shown after the legs
+    // (a wallet balance, a fee) must not be promoted to the payout when there is no R$/km line.
+    val firstLegIndex = payoutRegion.indexOfFirst { parseLeg(it) != null }
+    val aboveLegs = if (firstLegIndex > 0) payoutRegion.take(firstLegIndex) else payoutRegion
+    return candidatesIn(aboveLegs).lastOrNull() ?: candidatesIn(payoutRegion).lastOrNull()
 }
 
 private fun String.isPrimaryPayoutCandidate(): Boolean =
@@ -329,7 +335,10 @@ private fun hasSecondaryMoneyLabel(line: String): Boolean {
         "valor minimo",
         "valor de embarque",
         "taxa base",
+        "taxa de parada",
         "incluido",
+        "inclus",
+        "incl.",
     ).any(normalized::contains)
 }
 
