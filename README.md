@@ -67,6 +67,7 @@ descritos em [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) e o repositório
 
 Os testes conectados exigem aparelho autorizado no ADB:
 
+
 ```powershell
 .\gradlew.bat connectedDebugAndroidTest
 ```
