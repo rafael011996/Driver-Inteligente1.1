@@ -1,4 +1,3 @@
-
 name: Gerar APK Android
 
 on:
@@ -84,9 +83,56 @@ jobs:
             echo "enabled=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/driver-inteligente-release.jks"
+          # Segredos colados no navegador costumam trazer quebra de linha no fim.
+          KEYSTORE_PASSWORD="$(printf '%s' "$KEYSTORE_PASSWORD" | tr -d '\r\n')"
+          KEY_ALIAS="$(printf '%s' "$KEY_ALIAS" | tr -d '\r\n')"
+          KEY_PASSWORD="$(printf '%s' "$KEY_PASSWORD" | tr -d '\r\n')"
+          JKS="$RUNNER_TEMP/driver-inteligente-release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$JKS" || {
+            echo "::error::KEYSTORE_BASE64 não é um Base64 válido. Gere de novo o texto do arquivo .jks."
+            exit 1
+          }
+          # O arquivo decodificado precisa ser mesmo um keystore (PKCS12 começa com 0x30, JKS com feedfeed).
+          # Se parecer texto, o segredo pode ter sido codificado duas vezes: tenta decodificar mais uma.
+          magic() { head -c 4 "$1" | od -An -tx1 | tr -d ' \n'; }
+          is_keystore() { case "$(magic "$1")" in 30*|feedfeed|cececece) return 0 ;; *) return 1 ;; esac; }
+          if ! is_keystore "$JKS"; then
+            if tr -d '\r\n ' < "$JKS" | base64 -d > "$JKS.2" 2>/dev/null && is_keystore "$JKS.2"; then
+              mv "$JKS.2" "$JKS"
+              echo "::warning::KEYSTORE_BASE64 estava codificado duas vezes; corrigido automaticamente. Vale gerar o segredo de novo."
+            else
+              rm -f "$JKS.2"
+              echo "::error::O conteúdo de KEYSTORE_BASE64 não é um keystore (começa com os bytes $(magic "$JKS")). Gere o Base64 de novo a partir do arquivo .jks."
+              exit 1
+            fi
+          fi
+          # Valida a assinatura agora, para o erro aparecer claro em vez de no meio do Gradle.
+          STORE_INFO="$(keytool -list -keystore "$JKS" -storepass "$KEYSTORE_PASSWORD" 2>&1)" || {
+            echo "::error::Não foi possível abrir o keystore. Confira KEYSTORE_PASSWORD (e se KEYSTORE_BASE64 é o arquivo certo)."
+            exit 1
+          }
+          keytool -list -keystore "$JKS" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null 2>&1 || {
+            echo "::error::O alias informado em KEY_ALIAS não existe no keystore."
+            exit 1
+          }
+          STORE_TYPE="$(printf '%s\n' "$STORE_INFO" | sed -n 's/^Keystore type: *//p' | tr -d '\r')"
+          if [ "$STORE_TYPE" = "PKCS12" ]; then
+            [ "$KEY_PASSWORD" = "$KEYSTORE_PASSWORD" ] || {
+              echo "::error::Em keystore PKCS12, KEY_PASSWORD deve ser igual a KEYSTORE_PASSWORD."
+              exit 1
+            }
+          else
+            cp "$JKS" "$JKS.check"
+            keytool -keypasswd -keystore "$JKS.check" -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" \
+              -keypass "$KEY_PASSWORD" -new "$KEY_PASSWORD" > /dev/null 2>&1 || {
+              rm -f "$JKS.check"
+              echo "::error::KEY_PASSWORD não confere com a chave do alias informado."
+              exit 1
+            }
+            rm -f "$JKS.check"
+          fi
           {
-            echo "storeFile=$RUNNER_TEMP/driver-inteligente-release.jks"
+            echo "storeFile=$JKS"
             echo "storePassword=$KEYSTORE_PASSWORD"
             echo "keyAlias=$KEY_ALIAS"
             echo "keyPassword=$KEY_PASSWORD"
