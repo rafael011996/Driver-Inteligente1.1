@@ -10,7 +10,7 @@ pipeline de ofertas até serem implementadas e validadas.
 Permitir que o motorista marque ofertas cujo embarque ou destino esteja em um supermercado,
 hipermercado, atacarejo ou estabelecimento específico como `BLOQUEAR` ou `ANALISAR`.
 
-O app continuará sem `INTERNET`. A coleta de dados será uma etapa externa de preparação de um
+O app só usa rede no atualizador (pacote `update/`); nenhuma outra funcionalidade deve usá-la. A coleta de dados será uma etapa externa de preparação de um
 pacote TSV/JSON; o APK receberá somente o pacote validado pelo motorista.
 
 ### Fonte recomendada

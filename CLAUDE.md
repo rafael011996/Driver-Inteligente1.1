@@ -10,8 +10,10 @@ tela. `namespace`/`applicationId`: `br.com.nexo.driver`.
   informativo. Não usar `AccessibilityService` para `performAction`/`dispatchGesture`, não simular
   toques em apps de terceiros. `overlay/WindowManagerOfferOverlay.kt` deve permanecer
   `FLAG_NOT_TOUCHABLE`.
-- **Nada sai do dispositivo, com uma ressalva (Geocoder do Android, abaixo).** Sem permissão `INTERNET` no manifest, sem SDKs de rede/analytics
-  (Retrofit, OkHttp, Ktor, Firebase, Crashlytics, etc.). OCR, parsing e cálculo são 100% locais.
+- **Nada sai do dispositivo, com uma ressalva (Geocoder do Android, abaixo).** `INTERNET` é declarada somente para o atualizador em `update/` (GitHub Releases);
+  `NetworkIsolationTest` falha se qualquer outro pacote usar classes de rede. Sem SDKs de
+  rede/analytics (Retrofit, OkHttp, Ktor, Firebase, Crashlytics, etc.). OCR, parsing e cálculo são
+  100% locais e nenhum dado de corrida, localização ou perfil pode ser enviado.
   Qualquer nova dependência que implique tráfego de rede deve ser discutida antes de ser adicionada.
 - **Sem persistência sensível em backup.** `res/xml/backup_rules.xml` e
   `res/xml/data_extraction_rules.xml` excluem todos os domínios — manter assim.

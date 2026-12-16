@@ -28,6 +28,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -68,6 +69,10 @@ import br.com.nexo.driver.ui.permission.PermissionOnboardingSheet
 import br.com.nexo.driver.ui.settings.AppFontScale
 import br.com.nexo.driver.ui.settings.SettingsScreen
 import br.com.nexo.driver.ui.settings.SettingsScreenState
+import br.com.nexo.driver.ui.settings.UpdateBanner
+import br.com.nexo.driver.ui.settings.UpdateSettingsCard
+import br.com.nexo.driver.update.rememberUpdateController
+import kotlinx.coroutines.launch
 import br.com.nexo.driver.speech.SharedPreferencesSpeechSettingsStore
 import br.com.nexo.driver.speech.SpeechSettings
 import br.com.nexo.driver.ui.theme.DriverInteligenteTheme
@@ -113,6 +118,8 @@ fun NexoApp() {
         mutableStateOf(context.isDriverAccessibilityServiceEnabled())
     }
     val galleryOfferTester = remember(context) { GalleryOfferTester(context) }
+    val updateController = rememberUpdateController()
+    val updateScope = rememberCoroutineScope()
     var galleryTestStatus by remember { mutableStateOf<String?>(null) }
     DisposableEffect(galleryOfferTester) {
         onDispose { galleryOfferTester.close() }
@@ -357,6 +364,12 @@ fun NexoApp() {
             )
 
             AppDestination.HOME, AppDestination.SETTINGS -> Scaffold(
+                topBar = {
+                    UpdateBanner(
+                        controller = updateController,
+                        onInstall = { updateScope.launch { updateController.downloadAndInstall() } },
+                    )
+                },
                 bottomBar = {
                     DriverBottomBar(selected = destination, onSelected = { destination = it })
                 },
@@ -470,6 +483,13 @@ fun NexoApp() {
                                     PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
                                 )
                             }
+                        },
+                        updateContent = {
+                            UpdateSettingsCard(
+                                controller = updateController,
+                                onCheck = { updateScope.launch { updateController.check() } },
+                                onInstall = { updateScope.launch { updateController.downloadAndInstall() } },
+                            )
                         },
                         modifier = Modifier.padding(padding),
                     )

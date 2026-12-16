@@ -27,7 +27,8 @@ class LocationManifestInstrumentedTest {
         assertTrue(Manifest.permission.ACCESS_COARSE_LOCATION in permissions)
         assertTrue(Manifest.permission.FOREGROUND_SERVICE_LOCATION in permissions)
         assertFalse(Manifest.permission.ACCESS_BACKGROUND_LOCATION in permissions)
-        assertFalse(Manifest.permission.INTERNET in permissions)
+        // INTERNET is declared only for the self-updater, which NetworkIsolationTest confines.
+        assertFalse(Manifest.permission.ACCESS_NETWORK_STATE in permissions)
 
         val component = ComponentName(context, CurrentLocationService::class.java)
         val service = packageInfo.services.orEmpty().single { it.name == component.className }

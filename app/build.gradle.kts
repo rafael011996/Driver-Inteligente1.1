@@ -26,8 +26,9 @@ android {
         applicationId = "br.com.nexo.driver"
         minSdk = 29
         targetSdk = 36
-        versionCode = 2
-        versionName = "1.1.0"
+        // The CI release job passes increasing values so every build can update the previous one.
+        versionCode = (project.findProperty("ciVersionCode") as String?)?.toIntOrNull() ?: 2
+        versionName = (project.findProperty("ciVersionName") as String?) ?: "1.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

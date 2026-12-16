@@ -15,7 +15,7 @@ Aplicativo Android local para ajudar motoristas a analisar ofertas visíveis da 
 
 ## Garantias
 
-- sem permissão `INTERNET` no app;
+- `INTERNET` usada somente pelo atualizador do app (GitHub Releases), isolada no pacote `update/` e protegida por teste;
 - sem `ACCESS_BACKGROUND_LOCATION`;
 - acessibilidade somente para leitura;
 - sem clique, gesto, aceite ou recusa automática;
@@ -25,11 +25,28 @@ Aplicativo Android local para ajudar motoristas a analisar ofertas visíveis da 
 
 ## Privacidade: o que pode sair do aparelho
 
-O app não tem permissão `INTERNET` e o OCR (ML Kit) roda com o modelo embutido no APK. Uma exceção
+O OCR (ML Kit) roda com o modelo embutido no APK, e leitura, parser, filtros e overlay são locais.
+A permissão `INTERNET` existe apenas para o atualizador (seção abaixo). Nenhuma oferta, localização,
+perfil ou imagem é enviada a lugar nenhum. Há uma exceção
 precisa ficar clara: quando o endereço de destino de uma oferta não é resolvido pelo pacote TSV
 offline, o **Geocoder do Android** pode ser usado. Em muitos aparelhos ele consulta serviços do
 Google pela rede, fora do processo do app. Nesse caso, o texto do endereço pode sair do aparelho.
 Para evitar isso, use o pacote offline de endereços (veja `docs/OFFLINE_ADDRESS_PACK.md`).
+
+## Atualização do app
+
+Em **Ajustes → Atualização do app** o Driver Inteligente consulta a última versão publicada nas
+Releases do GitHub deste projeto, baixa o APK e o entrega ao instalador do Android, que pede a sua
+confirmação. A verificação roda quando o app é aberto (no máximo a cada 6 horas) e pode ser
+desligada. O que protege o processo:
+
+- só `api.github.com` e hosts de download do GitHub, sempre por HTTPS (cada redirecionamento é conferido);
+- o arquivo é conferido pelo SHA-256 informado pelo GitHub;
+- o Android só instala o APK se ele for do mesmo pacote e assinado com a mesma chave do app instalado;
+- todo código de rede fica em `update/`, e o teste `NetworkIsolationTest` falha se outro pacote usar rede.
+
+Cada commit na `main` publica uma Release assinada (`v1.1.N`). Isso exige os segredos de assinatura
+descritos em [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) e o repositório público.
 
 ## Requisitos
 

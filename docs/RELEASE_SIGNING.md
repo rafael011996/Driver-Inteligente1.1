@@ -26,3 +26,14 @@ Para repetir apenas as fixtures visuais sem reinstalar o aplicativo principal:
 ```powershell
 powershell.exe -ExecutionPolicy Bypass -File .\scripts\run-visual-fixtures.ps1
 ```
+
+## Publicação automática (GitHub Actions)
+
+A cada push na `main`, o workflow compila o APK assinado e publica uma Release `v1.1.N`
+(versionCode = 100 + N). Para isso, cadastre em *Settings → Secrets and variables → Actions*:
+
+- `KEYSTORE_BASE64`: o `.jks` em Base64 (PowerShell: `[Convert]::ToBase64String([IO.File]::ReadAllBytes("driver-inteligente-release.jks")) | Set-Clipboard`);
+- `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`: os mesmos valores do `keystore.properties`.
+
+Sem esses segredos a etapa é ignorada. O atualizador do app só instala APKs assinados com esta
+mesma chave, então ela não pode mudar entre versões.

@@ -54,6 +54,7 @@ fun SettingsScreen(
     onOpenAccessibilitySettings: () -> Unit = {},
     onSpeakDecisionChanged: (Boolean) -> Unit = {},
     onTestGalleryImage: () -> Unit = {},
+    updateContent: @Composable () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         TopAppBar(title = { Text("Ajustes", fontWeight = FontWeight.SemiBold) })
@@ -160,7 +161,7 @@ fun SettingsScreen(
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "O pagamento fica somente no cabeçalho. Escolha os quatro indicadores de apoio.",
+                text = "Escolha os quatro indicadores que aparecem no card sobre a corrida.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -168,12 +169,14 @@ fun SettingsScreen(
                 preferences = state.overlayPreferences,
                 onPreferencesChanged = onOverlayPreferencesChanged,
             )
+
+            updateContent()
         }
     }
 }
 
 @Composable
-private fun ToggleRow(
+internal fun ToggleRow(
     label: String,
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
@@ -213,7 +216,7 @@ private fun OverlayFieldPreferences(
 }
 
 @Composable
-private fun PreferenceCard(
+internal fun PreferenceCard(
     title: String,
     description: String,
     content: @Composable () -> Unit,

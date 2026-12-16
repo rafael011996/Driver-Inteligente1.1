@@ -134,7 +134,7 @@ Exige aprovacao explicita:
 - alterar contas;
 - comandos destrutivos fora do projeto;
 - automatizar aceite/recusa na Uber/99;
-- adicionar `INTERNET` ao app.
+- usar rede fora do pacote `update/` (a permissão `INTERNET` existe só para o atualizador).
 
 ## Validacao recomendada
 
@@ -164,7 +164,7 @@ adb devices
 | `codex debug prompt-input` | Confirmou que `AGENTS.md` do projeto entra no contexto do Codex. |
 | Modelos locais | Confirmados em `models_cache.json` e via `codex debug models`. |
 | Roteamento simulado | Registrado na tabela de simulacoes; Classe A nao usa Sol e a politica impede disparar todos os agentes. |
-| Garantias do app | `AccessibilityService` permitido somente para leitura; ausencia de `INTERNET`, `performAction`, `dispatchGesture`; `FLAG_NOT_TOUCHABLE` e `FLAG_SECURE` presentes. |
+| Garantias do app | `AccessibilityService` permitido somente para leitura; rede restrita ao pacote `update/`, ausencia de `performAction`, `dispatchGesture`; `FLAG_NOT_TOUCHABLE` e `FLAG_SECURE` presentes. |
 | Gradle | `testDebugUnitTest`, `lintDebug`, `assembleDebug` e `assembleRelease` passaram. |
 | ADB | `adb devices` encontrou `RQCW2070A5P device`; nenhuma instalacao foi feita. |
 
