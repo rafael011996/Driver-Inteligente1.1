@@ -14,6 +14,8 @@ jobs:
   build:
     name: Compilar Driver Inteligente
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Baixar código
@@ -27,9 +29,11 @@ jobs:
 
       - name: Localizar Android SDK
         run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> $GITHUB_ENV
-          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> $GITHUB_PATH
-          echo "$ANDROID_HOME/platform-tools" >> $GITHUB_PATH
+          SDK="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          test -d "$SDK" || { echo "Android SDK não encontrado"; exit 1; }
+          echo "ANDROID_HOME=$SDK" >> $GITHUB_ENV
+          echo "$SDK/cmdline-tools/latest/bin" >> $GITHUB_PATH
+          echo "$SDK/platform-tools" >> $GITHUB_PATH
 
       - name: Verificar sdkmanager
         run: |
@@ -63,3 +67,49 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
+
+      # A partir daqui: versão estável assinada, publicada como Release (só no push para a main).
+      # Sem os segredos de assinatura configurados, estas etapas são ignoradas e o fluxo continua verde.
+      - name: Preparar assinatura da versão estável
+        id: sign
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "Segredos de assinatura ausentes; pulando a versão estável."
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/driver-inteligente-release.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/driver-inteligente-release.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
+          echo "enabled=true" >> "$GITHUB_OUTPUT"
+
+      - name: Compilar APK assinado
+        if: steps.sign.outputs.enabled == 'true'
+        run: |
+          # Mantenha em sincronia com UpdatePolicy.kt: tag v1.1.N <-> versionCode 100 + N.
+          VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))
+          ./gradlew assembleRelease \
+            -PciVersionCode="$VERSION_CODE" \
+            -PciVersionName="1.1.$GITHUB_RUN_NUMBER"
+
+      - name: Publicar Release
+        if: steps.sign.outputs.enabled == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="Driver-Inteligente-1.1.${GITHUB_RUN_NUMBER}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "$APK"
+          gh release create "v1.1.${GITHUB_RUN_NUMBER}" "$APK" \
+            --title "Driver Inteligente 1.1.${GITHUB_RUN_NUMBER}" \
+            --notes "Compilação automática do commit ${GITHUB_SHA}." \
+            --target "${GITHUB_SHA}"
