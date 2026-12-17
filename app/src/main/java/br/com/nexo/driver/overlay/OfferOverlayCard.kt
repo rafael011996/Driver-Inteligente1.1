@@ -1,15 +1,13 @@
 package br.com.nexo.driver.overlay
 
-import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -26,118 +24,109 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import br.com.nexo.driver.ui.theme.DriverInteligenteTheme
 
-private val CardShape = RoundedCornerShape(12.dp)
+private val CardShape = RoundedCornerShape(14.dp)
+private val BlackBackground = Color(0xFF121212)
 
 /**
- * Compact overlay inspired by the small green bar layout.
- * Shows 3 main metrics + duration/distance line.
- * Colors follow the filter decision (green / yellow / red).
+ * Compact overlay: black background + colored border (traffic light).
+ * Clean 3-column metrics + duration/distance line.
  */
 @Composable
 fun OfferOverlayCard(
     model: OfferOverlayUiModel,
     modifier: Modifier = Modifier,
 ) {
-    val decisionColor = statusColor(model.status)
-    val contentColor = statusContentColor(model.status)
-
+    val borderColor = statusColor(model.status)
     val distance = if (model.totalDistance.isAvailable) model.totalDistance.value else "—"
     val durationText = model.totalDuration.ifBlank { "—" }
 
     Surface(
-        modifier = modifier,
+        modifier = modifier.fillMaxWidth(0.92f),
         shape = CardShape,
-        color = decisionColor,
-        shadowElevation = 8.dp,
+        color = BlackBackground,
+        border = BorderStroke(2.5.dp, borderColor),
+        shadowElevation = 10.dp,
     ) {
         Column(
-            modifier = Modifier
-                .padding(horizontal = 12.dp, vertical = 8.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // Linha de labels
+            // Labels
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                CompactLabel("R$/km", contentColor, Modifier.weight(1f))
-                CompactLabel("R$/Hora", contentColor, Modifier.weight(1f))
-                CompactLabel("Nota", contentColor, Modifier.weight(1f))
+                MetricLabel("R$/km", Modifier.weight(1f))
+                MetricLabel("R$/Hora", Modifier.weight(1f))
+                MetricLabel("Nota", Modifier.weight(1f))
             }
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            // Linha de valores
+            // Values
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
             ) {
-                CompactValue(
-                    value = model.ratePerKm.value.removePrefix("R$").trim(),
-                    color = contentColor,
+                MetricValue(
+                    value = cleanValue(model.ratePerKm.value),
                     modifier = Modifier.weight(1f),
                 )
-                CompactValue(
-                    value = model.ratePerHour.value.removePrefix("R$").trim(),
-                    color = contentColor,
+                MetricValue(
+                    value = cleanValue(model.ratePerHour.value),
                     modifier = Modifier.weight(1f),
                 )
-                CompactValue(
-                    value = model.passengerRating.value,
-                    color = contentColor,
+                MetricValue(
+                    value = cleanValue(model.passengerRating.value),
                     modifier = Modifier.weight(1f),
                 )
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(6.dp))
 
-            // Linha inferior: tempo + distância
+            // Duration + distance
             Text(
                 text = "$durationText · $distance",
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
+                color = Color(0xFFCCCCCC),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = contentColor.copy(alpha = 0.92f),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
             )
         }
     }
 }
 
 @Composable
-private fun CompactLabel(
-    text: String,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
+private fun MetricLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         modifier = modifier,
-        textAlign = TextAlign.Center,
+        color = Color(0xFFAAAAAA),
         fontSize = 11.sp,
         fontWeight = FontWeight.Medium,
-        color = color.copy(alpha = 0.9f),
+        textAlign = TextAlign.Center,
         maxLines = 1,
     )
 }
 
 @Composable
-private fun CompactValue(
-    value: String,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
+private fun MetricValue(value: String, modifier: Modifier = Modifier) {
     Text(
         text = value,
         modifier = modifier,
-        textAlign = TextAlign.Center,
-        fontSize = 18.sp,
+        color = Color.White,
+        fontSize = 20.sp,
         fontWeight = FontWeight.ExtraBold,
-        color = color,
+        textAlign = TextAlign.Center,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
     )
+}
+
+private fun cleanValue(raw: String): String {
+    return raw.removePrefix("R$").trim()
 }
 
 @Composable
@@ -148,17 +137,9 @@ private fun statusColor(status: OverlayStatus): Color = when (status) {
     OverlayStatus.UNKNOWN -> DriverInteligenteTheme.statusColors.unknown
 }
 
-@Composable
-private fun statusContentColor(status: OverlayStatus): Color = when (status) {
-    OverlayStatus.ACCEPT -> DriverInteligenteTheme.statusColors.onAccept
-    OverlayStatus.ANALYZE -> DriverInteligenteTheme.statusColors.onAnalyze
-    OverlayStatus.REJECT -> DriverInteligenteTheme.statusColors.onReject
-    OverlayStatus.UNKNOWN -> DriverInteligenteTheme.statusColors.onUnknown
-}
-
 // ---------- Previews ----------
 
-@Preview(showBackground = true, backgroundColor = 0xFFF5F5F5, widthDp = 320)
+@Preview(showBackground = true, backgroundColor = 0xFF333333, widthDp = 340)
 @Composable
 private fun OfferOverlayCardAcceptPreview() {
     MaterialTheme {
@@ -178,27 +159,27 @@ private fun OfferOverlayCardAcceptPreview() {
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFF1C1C1C, widthDp = 320)
+@Preview(showBackground = true, backgroundColor = 0xFF333333, widthDp = 340)
 @Composable
 private fun OfferOverlayCardAnalyzePreview() {
     MaterialTheme {
         OfferOverlayCard(
             model = OfferOverlayUiModel(
                 status = OverlayStatus.ANALYZE,
-                totalDuration = "22 min",
-                payout = "R$ 25,90",
-                ratePerKm = OverlayMetricUi("R$ 1,85", OverlayStatus.ANALYZE),
-                ratePerHour = OverlayMetricUi("R$ 68,40", OverlayStatus.ANALYZE),
-                passengerRating = OverlayMetricUi("4,89", OverlayStatus.ACCEPT),
-                pickup = OverlayMetricUi("3 min · 1,2 km", OverlayStatus.ANALYZE),
-                totalDistance = OverlayMetricUi("14 km", OverlayStatus.ANALYZE),
+                totalDuration = "34 min",
+                payout = "R$ 20,59",
+                ratePerKm = OverlayMetricUi("R$ 1,51", OverlayStatus.ANALYZE),
+                ratePerHour = OverlayMetricUi("R$ 36,33", OverlayStatus.ANALYZE),
+                passengerRating = OverlayMetricUi("4,90", OverlayStatus.ACCEPT),
+                pickup = OverlayMetricUi("7 min · 1,7 km", OverlayStatus.ANALYZE),
+                totalDistance = OverlayMetricUi("13,6 km", OverlayStatus.ANALYZE),
             ),
             modifier = Modifier.padding(16.dp),
         )
     }
 }
 
-@Preview(showBackground = true, backgroundColor = 0xFFF5F5F5, widthDp = 320)
+@Preview(showBackground = true, backgroundColor = 0xFF333333, widthDp = 340)
 @Composable
 private fun OfferOverlayCardRejectPreview() {
     MaterialTheme {
